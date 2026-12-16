@@ -1,0 +1,40 @@
+<p align="center">
+  <a href="https://github.com/k03mad/pi-cmd-btw">btw</a> · <a href="https://github.com/k03mad/pi-cmd-context">context</a>
+  │ <a href="https://github.com/k03mad/pi-tool-background">background</a> · <a href="https://github.com/k03mad/pi-tool-recall">recall</a> · <a href="https://github.com/k03mad/pi-tool-todo">todo</a>
+  │ <a href="https://github.com/k03mad/pi-ui-bell">bell</a> · <a href="https://github.com/k03mad/pi-ui-edit">edit</a> · <a href="https://github.com/k03mad/pi-ui-timer">timer</a>
+  │ <a href="https://github.com/k03mad/pi-session-name">session-name</a> · <strong><code>openai-fast</code></strong>
+</p>
+
+# Pi OpenAI Fast
+
+Toggle [OpenAI fast mode](https://developers.openai.com/codex/speed/) in [Pi](https://pi.dev) with `/openai-fast`. Pi remembers your choice across sessions.
+
+![Pi confirms “Fast mode on” and shows fast in the default footer](./screenshot.png)
+
+## Install
+
+```bash
+pi install npm:@k03mad/pi-openai-fast
+```
+
+## Usage
+
+Sign in with ChatGPT using `/login`, select a supported model, then run `/openai-fast`. Run the same command again to turn it off.
+
+- When enabled, the extension requests `service_tier: "priority"` for `openai` and `openai-codex` models using OAuth. It leaves API key requests and other providers unchanged.
+- Pi’s default footer shows `fast` on the extension status line. This means priority is requested, not that the server granted it. Custom footers can read the `openai-fast` status key.
+- Availability depends on your plan and model. Fast mode can use more of your allowance or credits.
+
+## Configuration
+
+Fast mode is off by default. The command saves your preference in `~/.pi/agent/ext-config.json`:
+
+```json
+{
+  "openai-fast": {
+    "enabled": true
+  }
+}
+```
+
+Run `/reload` to pick up changes made by hand or in another session.
