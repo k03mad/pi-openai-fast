@@ -15,7 +15,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 interface Config {
-  'openai-fast'?: {enabled?: boolean};
+  [KEY]?: {enabled?: boolean};
 }
 
 const readConfig = async (file: string): Promise<Config> => {
@@ -77,11 +77,7 @@ const toggleFast = async (file: string): Promise<boolean> => {
     await rename(temp, file);
     return enabled;
   } finally {
-    try {
-      await rm(temp, {force: true});
-    } finally {
-      await release();
-    }
+    await rm(temp, {force: true}).finally(release);
   }
 };
 
