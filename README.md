@@ -11,7 +11,7 @@
 
 Toggle [OpenAI fast mode](https://developers.openai.com/codex/speed/) in [Pi](https://pi.dev) with `/openai-fast`. Pi remembers your choice across sessions.
 
-![Pi confirms “Fast mode on” and shows fast in the default footer](./screenshot.png)
+![Pi confirms “Fast mode on” and shows fast in the default footer](./screenshot.svg)
 
 ## Install
 

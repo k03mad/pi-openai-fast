@@ -1,6 +1,6 @@
 {
   "name": "@k03mad/pi-openai-fast",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Toggle fast mode for OpenAI subscriptions in Pi and remember the setting across sessions",
   "keywords": [
     "codex",
@@ -53,6 +53,6 @@
     "extensions": [
       "./index.ts"
     ],
-    "image": "https://raw.githubusercontent.com/k03mad/pi-openai-fast/master/screenshot.png"
+    "image": "https://raw.githubusercontent.com/k03mad/pi-openai-fast/master/screenshot.svg"
   }
 }
