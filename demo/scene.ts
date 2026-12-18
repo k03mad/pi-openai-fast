@@ -11,7 +11,6 @@ const setup = async ({agent}: {agent: string}): Promise<void> => {
 
 export default [
   {
-    cols: 67,
     rows: 10,
     marker: 'Fast mode on',
     model: 'openai-codex/gpt-6.3-astra',
