@@ -50,7 +50,7 @@ const readConfig = async (file: string): Promise<Config> => {
   return config;
 };
 
-const toggleFast = async (file: string): Promise<boolean> => {
+const saveFast = async (file: string, enabled: boolean): Promise<void> => {
   let lockError: Error | undefined;
 
   const release = await lock(file, {
@@ -66,7 +66,6 @@ const toggleFast = async (file: string): Promise<boolean> => {
   try {
     // Another Pi session may have changed the shared file since startup.
     const config = await readConfig(file);
-    const enabled = !config[KEY]?.enabled;
     config[KEY] = {...config[KEY], enabled};
     await writeFile(temp, `${JSON.stringify(config, null, 2)}\n`, {flag: 'wx', mode: 0o600});
 
@@ -75,7 +74,6 @@ const toggleFast = async (file: string): Promise<boolean> => {
     }
 
     await rename(temp, file);
-    return enabled;
   } finally {
     await rm(temp, {force: true}).finally(release);
   }
@@ -121,7 +119,9 @@ export default function openaiFast(pi: ExtensionAPI): void {
       }
 
       try {
-        enabled = await toggleFast(file);
+        const next = !enabled;
+        await saveFast(file, next);
+        enabled = next;
       } catch {
         ctx.ui.notify('Cannot save fast mode. Check ext-config.json and its permissions.', 'error');
         return;

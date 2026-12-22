@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.7]
+
+### Fixed
+
+- `/openai-fast` now toggles the mode shown in the current session even if another Pi session changed the saved setting.
+
 ## [0.1.6]
 
 ### Changed
