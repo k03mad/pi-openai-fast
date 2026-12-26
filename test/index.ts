@@ -16,7 +16,11 @@ const setup = async (
   dir: string;
   file: string;
   emit: (key: string, event?: unknown) => unknown;
-  ctx: {model: {provider: string} | undefined; hasUI: boolean};
+  ctx: {
+    model: {provider: string} | undefined;
+    hasUI: boolean;
+    modelRegistry: {isUsingOAuth: () => boolean};
+  };
   notices: string[];
   status: (string | undefined)[];
 }> => {
@@ -79,11 +83,19 @@ test('only prioritizes subscription requests and updates status when switching m
   const {emit, ctx, file, status, notices} = await setup(t);
   await writeFile(file, JSON.stringify({'openai-fast': {enabled: true}}));
   await emit('session_start');
+  assert.deepEqual(status, ['fast']);
   const payload = {input: 'hello'};
 
   for (const provider of ['openai', 'openai-codex', 'other']) {
     ctx.model = {provider};
+    ctx.modelRegistry.isUsingOAuth = (): boolean => false;
     emit('model_select');
+    assert.equal(status.at(-1), undefined);
+    assert.equal(emit('before_provider_request', {payload}), undefined);
+    assert.deepEqual(payload, {input: 'hello'});
+    ctx.modelRegistry.isUsingOAuth = (): boolean => true;
+    emit('model_select');
+    assert.equal(status.at(-1), provider === 'other' ? undefined : 'fast');
 
     assert.deepEqual(
       emit('before_provider_request', {payload}),
@@ -98,7 +110,7 @@ test('only prioritizes subscription requests and updates status when switching m
   ctx.hasUI = false;
   await emit('openai-fast');
   assert.match(notices.join(''), /applies only/u);
-  assert.deepEqual(status, ['fast', 'fast', 'fast', undefined]);
+  assert.deepEqual(status, ['fast', undefined, 'fast', undefined, 'fast', undefined, undefined]);
 });
 
 test('reports invalid settings, preserves their contents and releases the lock on failed saves', async t => {
