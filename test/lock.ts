@@ -3,7 +3,7 @@ import {mkdtemp, readFile, readdir, rm, writeFile} from 'node:fs/promises';
 import {registerHooks} from 'node:module';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
-import {test} from 'node:test';
+import {test, type TestContext} from 'node:test';
 
 import type {ExtensionAPI} from '@earendil-works/pi-coding-agent';
 
@@ -22,7 +22,19 @@ export const lock = async (
   return () => true;
 };
 
-test('preserves runtime state on lock loss and reads concurrent edits only after acquiring the lock', async t => {
+const setup = async (
+  t: TestContext,
+  notify = t.mock.fn(),
+  setStatus = t.mock.fn(),
+): Promise<{
+  dir: string;
+  file: string;
+  ctx: object;
+  toggle: (command: string, ctx: object) => Promise<void>;
+  emit: (key: string, event?: object) => unknown;
+  notify: typeof notify;
+  setStatus: typeof setStatus;
+}> => {
   const dir = await mkdtemp(path.join(tmpdir(), 'fast-lock-'));
   t.after(() => rm(dir, {recursive: true, force: true}));
   t.mock.property(process, 'env', {...process.env, PI_CODING_AGENT_DIR: dir});
@@ -41,9 +53,8 @@ test('preserves runtime state on lock loss and reads concurrent edits only after
   t.after(() => hooks.deregister());
   const {default: fast} = await import('../app/index.ts');
   const registerCommand = t.mock.fn();
-  const notify = t.mock.fn();
+
   const on = t.mock.fn();
-  const setStatus = t.mock.fn();
 
   const ctx = {
     hasUI: true,
@@ -59,12 +70,24 @@ test('preserves runtime state on lock loss and reads concurrent edits only after
 
   const toggle = registerCommand.mock.calls[0]?.arguments[1].handler;
   await emit('session_start');
+
+  return {dir, file, ctx, toggle, emit, notify, setStatus};
+};
+
+test('preserves runtime state after losing the lock', async t => {
+  const {dir, file, ctx, toggle, emit, notify, setStatus} = await setup(t);
+
   await toggle('', ctx);
+
   assert.deepEqual(setStatus.mock.calls.at(-1)?.arguments, ['openai-fast', undefined]);
   assert.equal(emit('before_provider_request', {payload: {}}), undefined);
   assert.match(notify.mock.calls[0]?.arguments[0], /Cannot save/u);
   assert.equal(await readFile(file, 'utf8'), '{}');
   assert.deepEqual(await readdir(dir), ['ext-config.json']);
+});
+
+test('reads concurrent edits after acquiring the lock', async t => {
+  const {file, ctx, toggle} = await setup(t);
 
   concurrentWrite = async (locked): Promise<void> => {
     assert.equal(locked, file);

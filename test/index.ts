@@ -60,15 +60,41 @@ const setup = async (
   };
 };
 
-test('defaults to off and persists toggles without overwriting concurrent changes', async t => {
-  const {emit, file, status, notices} = await setup(t);
+test('defaults to standard priority', async t => {
+  const {emit} = await setup(t);
+
   await emit('session_start');
+
   assert.equal(emit('before_provider_request', {payload: {}}), undefined);
+});
+
+test('explains an invalid toggle argument', async t => {
+  const {emit, notices} = await setup(t);
+
+  await emit('session_start');
+
   await emit('openai-fast', 'bad');
+
   assert.match(notices.join(''), /Usage/u);
+});
+
+test('persists the enabled setting', async t => {
+  const {emit, file} = await setup(t);
+
+  await emit('session_start');
+
   await emit('openai-fast');
+
   assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), {'openai-fast': {enabled: true}});
+});
+
+test('preserves concurrent configuration changes on toggle', async t => {
+  const {emit, file, status} = await setup(t);
+
+  await emit('session_start');
+  await emit('openai-fast');
   await writeFile(file, JSON.stringify({'other': 1, 'openai-fast': {custom: true}}));
+
   await emit('openai-fast');
 
   assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), {
@@ -79,14 +105,18 @@ test('defaults to off and persists toggles without overwriting concurrent change
   assert.deepEqual(status, [undefined, 'fast', undefined]);
 });
 
-test('only prioritizes subscription requests and updates status when switching models', async t => {
-  const {emit, ctx, file, status, notices} = await setup(t);
-  await writeFile(file, JSON.stringify({'openai-fast': {enabled: true}}));
-  await emit('session_start');
-  assert.deepEqual(status, ['fast']);
-  const payload = {input: 'hello'};
+for (const provider of ['openai', 'openai-codex', 'other']) {
+  test(`prioritizes only subscription requests for ${provider}`, async t => {
+    const {emit, ctx, file, status} = await setup(t);
 
-  for (const provider of ['openai', 'openai-codex', 'other']) {
+    await writeFile(file, JSON.stringify({'openai-fast': {enabled: true}}));
+
+    await emit('session_start');
+
+    assert.deepEqual(status, ['fast']);
+
+    const payload = {input: 'hello'};
+
     ctx.model = {provider};
     ctx.modelRegistry.isUsingOAuth = (): boolean => false;
     emit('model_select');
@@ -103,20 +133,33 @@ test('only prioritizes subscription requests and updates status when switching m
     );
 
     assert.equal(emit('before_provider_request', {payload: []}), undefined);
-  }
 
-  assert.deepEqual(payload, {input: 'hello'});
+    assert.deepEqual(payload, {input: 'hello'});
+    assert.deepEqual(status, ['fast', undefined, provider === 'other' ? undefined : 'fast']);
+  });
+}
+
+test('explains why priority is unavailable without a model', async t => {
+  const {emit, ctx, file, status, notices} = await setup(t);
+
+  await writeFile(file, JSON.stringify({'openai-fast': {enabled: true}}));
+
+  await emit('session_start');
+
+  assert.deepEqual(status, ['fast']);
+
   ctx.model = undefined;
   ctx.hasUI = false;
+
   await emit('openai-fast');
+
   assert.match(notices.join(''), /applies only/u);
-  assert.deepEqual(status, ['fast', undefined, 'fast', undefined, 'fast', undefined, undefined]);
 });
 
-test('reports invalid settings, preserves their contents and releases the lock on failed saves', async t => {
-  const {emit, dir, file, notices} = await setup(t);
+for (const raw of ['{', 'null', '[]', '{"openai-fast":false}', '{"openai-fast":{"enabled":1}}']) {
+  test(`keeps settings intact after reading ${raw}`, async t => {
+    const {emit, dir, file, notices} = await setup(t);
 
-  for (const raw of ['{', 'null', '[]', '{"openai-fast":false}', '{"openai-fast":{"enabled":1}}']) {
     await writeFile(file, raw);
     await emit('session_start');
     await emit('openai-fast');
@@ -124,10 +167,15 @@ test('reports invalid settings, preserves their contents and releases the lock o
     assert.deepEqual(await readdir(dir), ['ext-config.json']);
     assert.match(notices.pop() ?? '', /Cannot save/u);
     assert.match(notices.pop() ?? '', /Cannot read/u);
-  }
+  });
+}
 
-  await rm(file);
+test('reports an unreadable settings file', async t => {
+  const {emit, file, notices} = await setup(t);
+
   await mkdir(file);
+
   await emit('session_start');
+
   assert.match(notices.join(''), /Cannot read/u);
 });
